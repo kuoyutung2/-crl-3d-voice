@@ -96,6 +96,13 @@ h3{font-size:16px;margin:12px 0 6px}
 .gred{font-size:14px;color:var(--warn)}
 .gnote{font-size:13px;color:var(--mut);margin:4px 0 10px}
 .guideStart>div{margin-top:8px}
+.tiprow{background:var(--accbg);border-radius:12px;padding:8px 10px;margin-bottom:8px}.tiprow .chips{margin-top:6px}.tiprow .chip{font-size:13px;min-height:32px;padding:4px 10px}
+.sheetback{position:fixed;inset:0;background:rgba(5,12,14,.45);z-index:8;display:flex;align-items:flex-end;justify-content:flex-end}
+.sheetback[hidden]{display:none}
+.sheet{background:var(--panel);width:min(460px,100%);max-height:85dvh;overflow:auto;border-radius:16px 16px 0 0;padding:12px 16px 20px;box-shadow:0 -8px 30px rgba(0,0,0,.25)}
+@media (min-width:821px){.sheetback{align-items:stretch}.sheet{border-radius:0;max-height:none;height:100%}}
+.sheethd{display:flex;justify-content:space-between;align-items:center;gap:8px;position:sticky;top:-12px;background:var(--panel);padding:6px 0 8px}
+.sheethd b{font-size:17px}
 @media (max-width:820px){
  .app{grid-template-columns:minmax(0,1fr);height:auto}
  .stage{height:48vh;min-height:300px}
@@ -152,6 +159,7 @@ h3{font-size:16px;margin:12px 0 6px}
   <p class="small" style="margin-top:16px">病例沿用 CRL V1.7（V1.6.1 原有 2 例與 10 例 PubMed 病例報告改編），姓名與部分問診回答為教學虛構內容，全部未經臨床審核，不含真實病人資料。3D 病人與病房由程式即時生成，未使用外部模型。</p>
  </div>
 </div>
+<div class="sheetback" id="sheet" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetT"><div class="sheethd"><b id="sheetT"></b><button class="btn sm" id="sheetX" aria-label="關閉提示">關閉</button></div><div id="sheetB"></div></div></div>
 <div class="toast" id="toast"></div>
 <script>/*! three.js r158 | MIT License | https://threejs.org */
 console.warn('Scripts "build/three.js" and "build/three.min.js" are deprecated with r150+, and will be removed with r160. Please use ES Modules or alternatives: https://threejs.org/docs/index.html#manual/en/introduction/Installation'),
@@ -296,6 +304,7 @@ function renderBody(){const b=$('#body');if(!C)return;let h='';
  if(tab==='talk'){
   h=`<details class="sec" id="hints" ${hintsOpen?'open':''}><summary><b>問診提示（點一下等於直接問）</b><span class="small">${C.items.filter(x=>run.asked.has(x.id)).length}/${C.items.length}</span></summary>`+C.hx.map(s=>{const it=C.items.filter(x=>x.sec===s.k),d=it.filter(x=>run.asked.has(x.id)).length;
    return `<h3 style="font-size:14px;display:flex;justify-content:space-between"><span>${esc(s.t)}</span><span class="small">${d}/${it.length}</span></h3><div class="chips">${it.map(x=>`<button class="chip ${run.asked.has(x.id)?'done':''}" data-ask="${esc(x.id)}">${run.asked.has(x.id)?'✓ ':''}${esc(x.q)}</button>`).join('')}</div>`}).join('')+'</details>';
+  h=`<div class="tiprow"><span class="small">忘記要問什麼？點段落看提示：</span><div class="chips">${C.hx.map(s=>{const ok=C.items.some(x=>x.sec===s.k&&run.asked.has(x.id));return `<button class="chip ${ok?'done':''}" data-tip="${s.k}">${ok?'✓':'○'} ${esc(s.t)}</button>`}).join('')}</div></div>`+h;
   h+='<div class="log" id="log" style="margin-top:10px">'+run.log.map(m=>m.w==='me'?`<div class="msg me">${esc(m.t)}<span class="via">${esc(m.via||'')}</span></div>`
    :m.w==='pt'?`<div class="msg pt2">${esc(m.t)}</div>`:m.w==='sugg'?`<div class="msg sys">你可能想問：<div class="chips" style="justify-content:center;margin-top:4px">${m.items.map(id=>`<button class="chip" data-ask="${esc(id)}">${esc(itemById(id).q)}</button>`).join('')}</div></div>`
    :`<div class="msg sys">${esc(m.t)}</div>`).join('')+'</div>';
@@ -308,11 +317,11 @@ function renderBody(){const b=$('#body');if(!C)return;let h='';
   h=C.tests.map(t=>{const d=run.tests.includes(t[0]);return `<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><b>${esc(t[1])}</b>${d?'<span class="ok">已回報</span>':`<button class="btn sm" data-test="${esc(t[0])}">開立</button>`}</div>${d?`<div class="f">${esc(t[2])}</div>`:''}</div>`}).join('');
  }else{
   if(!run.done){h=`<p>根據問診、理學檢查和檢驗結果，選出最可能的診斷：</p>`+C.diff.map(d=>`<label class="opt"><input type="radio" name="dx" value="${esc(d)}" ${run.dx===d?'checked':''}> ${esc(d)}</label>`).join('')+`<button class="btn pri" id="bDx" style="width:100%;margin-top:6px">提交診斷</button>`}
-  else{const ok=run.dx===C.answer,secs=C.hx.map(s=>({t:s.t,ok:C.items.some(x=>x.sec===s.k&&run.asked.has(x.id))}));
+  else{const ok=run.dx===C.answer,secs=C.hx.map(s=>({k:s.k,t:s.t,ok:C.items.some(x=>x.sec===s.k&&run.asked.has(x.id))}));
    h=`<div class="card"><div class="${ok?'ok':'bad'}" style="font-size:18px">${ok?'答對了':'不是最可能的診斷'}</div><div class="f">你的答案：${esc(run.dx)}<br>參考答案：<b>${esc(C.answer)}</b></div></div>
    <h3>關鍵線索</h3><ul>${C.key.map(k=>`<li>${esc(k)}</li>`).join('')}</ul><p class="f">${esc(C.why)}</p>
    ${rubricHTML(C)}<h3>本次資料蒐集</h3><p class="small">問診 ${C.items.filter(x=>run.asked.has(x.id)).length}/${C.items.length} 項｜理學檢查 ${run.exam.length}/${C.exam.length}｜檢驗影像 ${run.tests.length}/${C.tests.length}｜用時 ${Math.max(1,Math.round((Date.now()-run.t0)/60000))} 分鐘</p>
-   <div class="chips">${secs.map(s=>`<span class="chip ${s.ok?'done':''}">${s.ok?'✓':'○'} ${esc(s.t)}</span>`).join('')}</div>
+   <p class="small">點段落可看該段的問診提示。</p><div class="chips">${secs.map(s=>`<button class="chip ${s.ok?'done':''}" data-tip="${s.k}">${s.ok?'✓':'○'} ${esc(s.t)}</button>`).join('')}</div>
    <p class="small">回饋依病例預設答案，未經臨床審核，僅供練習。</p><button class="btn" id="bAgain" style="margin-top:8px">重新開始這個病例</button>`}}
  b.innerHTML=h;if(tab==='talk')b.scrollTop=b.scrollHeight;$('#dock').style.display=tab==='talk'?'grid':'none'}
 function guideHTML(c){const done=k=>c&&run&&c.items.some(x=>x.sec===k&&run.asked.has(x.id));
@@ -327,10 +336,21 @@ function guideHTML(c){const done=k=>c&&run&&c.items.some(x=>x.sec===k&&run.asked
  return h}
 function rubricHTML(c){const done=k=>c.items.some(x=>x.sec===k&&run.asked.has(x.id));
  return `<h3>OSCE 問診規準對照</h3><p class="small">框架 11.1 的 8 個評分面向（教學參考，非官方標準、未經臨床審核）。這裡只看各面向對應的問診段落有沒有問到，不計分。</p>`+RUBRIC.map(([t,pt,ks])=>{const n=ks.filter(done).length;return `<div class="opt" style="justify-content:space-between"><span>${n===ks.length?'✓':n?'◐':'○'} ${esc(t)}</span><span class="small">${pt} 分｜${n}/${ks.length} 段</span></div>`}).join('')}
+const TIPMAP={prep:['prep','comm'],id:['id','cc'],hpi:['hpi'],opqrst:['hpi'],pmh:['pmh'],meds:['meds'],fhsh:['fhsh'],ros:['ros'],ice:['ice'],close:['close']};
+function openTip(k){if(!C)return;const sec=C.hx.find(s=>s.k===k);const ps=(TIPMAP[k]||[]).map(x=>PRINCIPLES.find(p=>p.k===x)).filter(Boolean);
+ const li=a=>'<ul>'+a.map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>';
+ let h=ps.map(p=>`<h3>${esc(p.t.replace(/^\d+\.\s*/,''))}</h3><b class="small">必問內容</b>${li(p.must)}<b class="small">建議問句</b>${p.qs.map(q=>`<div class="gq">「${esc(q)}」</div>`).join('')}${p.note?`<p class="gnote">${esc(p.note)}</p>`:''}`).join('');
+ if(k==='hpi'||k==='opqrst'||k==='ros'){const mods=MODULES.filter(m=>m.re.test(C.chief+C.title));h+=mods.map(m=>`<h3>本病例症狀模組：${esc(m.t)}</h3>${li(m.must)}<b class="small gred">危急徵象</b><ul class="gred">${m.red.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`).join('')}
+ if(sec){const it=C.items.filter(x=>x.sec===k),d=it.filter(x=>run.asked.has(x.id)).length;h=`<p class="small">本病例這一段已問 ${d}/${it.length} 題。提示只列原則，不會透露病人的答案。</p>`+h}
+ $('#sheetT').textContent=(sec?sec.t:'問診提示');$('#sheetB').innerHTML=h;$('#sheet').hidden=false;$('#sheetX').focus()}
+function closeTip(){$('#sheet').hidden=true}
+$('#sheetX').onclick=closeTip;$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeTip()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeTip()});
 function renderAll(){renderPt();renderBody();document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x.dataset.tab===tab))}
 function doExam(id){const e=C.exam.find(x=>x[0]===id);if(!e)return;if(!run.exam.includes(id))run.exam.push(id);run.log.push({w:'sys',t:`理學檢查｜${e[1]}：${e[2]}`});renderBody()}
 function region(r){scene.focus(r);if(!C)return;tab='exam';renderAll();const n=C.exam.filter(e=>e[3]===r).length;toast(n?`${REG[r]}：${n} 個檢查項目`:`這個病例沒有設定${REG[r]}的檢查項目`)}
-document.addEventListener('click',e=>{const t=e.target.closest('[data-tab],[data-ask],[data-exam],[data-test],[data-reg],[data-case],#bDx,#bAgain');if(!t)return;
+document.addEventListener('click',e=>{const tp=e.target.closest('[data-tip]');if(tp){openTip(tp.dataset.tip);return}
+ const t=e.target.closest('[data-tab],[data-ask],[data-exam],[data-test],[data-reg],[data-case],#bDx,#bAgain');if(!t)return;
  if(t.dataset.tab){tab=t.dataset.tab;renderAll()}else if(t.dataset.ask)askItem(t.dataset.ask);else if(t.dataset.exam)doExam(t.dataset.exam);
  else if(t.dataset.test){if(!run.tests.includes(t.dataset.test))run.tests.push(t.dataset.test);renderBody()}else if(t.dataset.reg)region(t.dataset.reg);
  else if(t.dataset.case!=null)pick(+t.dataset.case);
