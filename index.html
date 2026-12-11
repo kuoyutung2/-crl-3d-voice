@@ -249,7 +249,8 @@ if('speechSynthesis'in window){loadVoices();speechSynthesis.onvoiceschanged=load
 function pickVoice(sex){const zh=voiceList.filter(v=>/^zh[-_](TW|Hant)/i.test(v.lang));const pool=zh.length?zh:voiceList.filter(v=>/^zh/i.test(v.lang));
  const male=/YunJhe|Zhiwei|Yunxi|Yunyang|Kangkang|male|男/i,fem=/HsiaoChen|HsiaoYu|Yating|Hanhan|Mei-?Jia|Xiaoxiao|female|女/i;
  return pool.find(v=>(sex==='M'?male:fem).test(v.name))||pool[0]||null}
-function say(text,label){if(run)run.log.push({w:'pt',t:text});if(tab==='talk')renderBody();
+const NR_RE=/^（原文病例報告未記錄[^）]*）$/;
+function say(text,label){if(NR_RE.test(String(text).trim())){if(run)run.log.push({w:'sys',t:'此項原病例報告未記錄，待臨床審核補充'});text='這個我不太清楚。'}if(run)run.log.push({w:'pt',t:text});if(tab==='talk')renderBody();
  const spoken=clean(text)?String(text).replace(/（[^）]*）/g,'').trim():'';
  const sub=$('#sub');sub.innerHTML=(label?`<small>${esc(label)}</small>`:'')+esc(text);sub.classList.add('on');clearTimeout(say.h);
  if(/點頭/.test(text))scene.nod();
